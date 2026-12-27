@@ -25,19 +25,26 @@ async function getPeople() {
 
 async function savePerson(personData) {
     const people = await getPeople();
-    const id = personData.id || personData.name.toLowerCase()
-        .replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's')
-        .replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ç/g, 'c')
-        .replace(/\s+/g, '_')
-        .replace(/[^a-z0-t0-9_]/g, '');
+    let finalId = personData.id;
+    if (!finalId) {
+        const base = personData.name.toLocaleLowerCase('tr-TR').trim()
+            .replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's')
+            .replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ç/g, 'c')
+            .replace(/\s+/g, '_')
+            .replace(/[^a-z0-9_]/g, '') || 'person';
 
-    let finalId = id;
-    if (!personData.id && people.some(p => p.id === finalId)) {
-        finalId = `${id}_${Date.now().toString().slice(-4)}`;
+        const dates = JSON.parse(await fs.readFile(config.DATES_FILE, 'utf-8'));
+        const taken = new Set([...people.map(p => p.id), ...Object.keys(dates), 'back']);
+        finalId = base;
+        let suffix = 2;
+        while (taken.has(finalId) || finalId in Object.prototype) {
+            finalId = `${base}_${suffix++}`;
+        }
     }
-    
+
     const index = people.findIndex(p => p.id === finalId);
     const newPerson = {
+        ...(index !== -1 ? people[index] : {}),
         ...personData,
         id: finalId,
         history: index !== -1 ? (people[index].history || []) : []
